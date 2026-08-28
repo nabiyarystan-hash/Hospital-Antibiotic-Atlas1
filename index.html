@@ -261,4 +261,92 @@ const allData = [
   {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.0094,"Antibiotic":"Ciprofloxacin"},
   {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.0080,"Antibiotic":"Cefazolin"},
   {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.0391,"Antibiotic":"Azithromycin"},
-  {"City":"Zhambyl","lat":44
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.0650,"Antibiotic":"Levofloxacin"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.0053,"Antibiotic":"Gentamicin"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.0049,"Antibiotic":"Doxycycline"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.0143,"Antibiotic":"Amox/K Clav"},
+  // Zhetysu
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.0041,"Antibiotic":"Amoxicillin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.0498,"Antibiotic":"Ceftriaxone"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.0038,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.0091,"Antibiotic":"Cefazolin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.0276,"Antibiotic":"Azithromycin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.0289,"Antibiotic":"Levofloxacin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.0074,"Antibiotic":"Gentamicin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.0028,"Antibiotic":"Doxycycline"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.0052,"Antibiotic":"Amox/K Clav"}
+];
+
+function getColor(did) {
+  if (did < 0.015) return "#2ecc71";
+  if (did < 0.04) return "#f39c12";
+  return "#e74c3c";
+}
+
+function updateMap() {
+  const antibiotic = document.getElementById("antibioticSelect").value;
+  
+  const filtered = allData.filter(d => d.Antibiotic === antibiotic);
+  
+  const statsDisplay = document.getElementById("statsDisplay");
+  
+  if (filtered.length === 0) {
+    statsDisplay.innerHTML = "⚠️ No data available for this antibiotic";
+    Plotly.react("map", [], {});
+    return;
+  }
+  
+  const sorted = [...filtered].sort((a, b) => b.DID - a.DID);
+  const maxDID = Math.max(...sorted.map(d => d.DID));
+  const minDID = Math.min(...sorted.map(d => d.DID));
+  
+  statsDisplay.innerHTML = `📊 Showing <b>${sorted.length}</b> regions | DID range: <b>${minDID.toFixed(4)}</b> – <b>${maxDID.toFixed(4)}</b> | Highest: <b>${sorted[0].City}</b> (${sorted[0].DID.toFixed(4)})`;
+  
+  const trace = {
+    type: "scattermapbox",
+    lat: sorted.map(d => d.lat),
+    lon: sorted.map(d => d.lon),
+    mode: "markers+text",
+    text: sorted.map(d => `${d.City}<br><b>${d.DID.toFixed(4)}</b>`),
+    textposition: "top center",
+    textfont: {
+      size: 14,
+      color: "#2c3e50",
+      family: "Segoe UI, Arial, sans-serif",
+      weight: "bold"
+    },
+    marker: {
+      size: sorted.map(d => Math.max(d.DID * 100 + 18, 25)),
+      color: sorted.map(d => getColor(d.DID)),
+      opacity: 0.9,
+      line: { width: 3, color: "white" }
+    },
+    hovertext: sorted.map(d => 
+      `<b>${d.City}</b><br>DID: <b>${d.DID.toFixed(4)}</b>`
+    ),
+    hoverinfo: "text",
+    hovertemplate: "%{hovertext}<extra></extra>"
+  };
+  
+  const layout = {
+    mapbox: {
+      style: "open-street-map",
+      center: { lon: 68, lat: 48 },
+      zoom: 4.8
+    },
+    margin: { l: 0, r: 0, t: 0, b: 0 },
+    paper_bgcolor: "white",
+    plot_bgcolor: "white",
+    showlegend: false
+  };
+  
+  Plotly.react("map", [trace], layout);
+}
+
+document.getElementById("antibioticSelect").addEventListener("change", updateMap);
+updateMap();
+</script>
+</body>
+</html>
