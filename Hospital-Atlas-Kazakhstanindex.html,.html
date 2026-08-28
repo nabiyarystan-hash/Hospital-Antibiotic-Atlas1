@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hospital Atlas Kazakhstan</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI", Arial, sans-serif; background: #f0f2f5; padding: 20px; }
+    .container { max-width: 1300px; margin: 0 auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    h1 { color: #2c3e50; border-bottom: 3px solid #3498db; padding-bottom: 10px; margin-bottom: 20px; font-size: 28px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 20px; background: #f8f9fa; padding: 15px 20px; border-radius: 8px; align-items: center; }
+    .controls label { font-weight: 600; color: #2c3e50; margin-right: 5px; }
+    .controls select { padding: 8px 15px; font-size: 14px; border: 1px solid #ddd; border-radius: 6px; background: white; min-width: 200px; }
+    .controls select:hover { border-color: #3498db; }
+    .controls select:focus { outline: none; border-color: #3498db; box-shadow: 0 0 0 3px rgba(52,152,219,0.2); }
+    #map { height: 650px; border-radius: 8px; border: 1px solid #e9ecef; }
+    .legend { display: flex; flex-wrap: wrap; gap: 25px; justify-content: center; margin-top: 15px; padding: 12px; background: #f8f9fa; border-radius: 8px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #2c3e50; }
+    .legend-color { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.1); }
+    .info { text-align: center; color: #6c757d; font-size: 13px; margin-top: 15px; padding-top: 10px; border-top: 1px solid #e9ecef; }
+    .stats { text-align: center; margin-top: 10px; color: #2c3e50; font-size: 14px; font-weight: 500; }
+    @media (max-width: 600px) { .controls { flex-direction: column; } }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🏥 Hospital Antibiotic Atlas of Kazakhstan</h1>
+  <div class="controls">
+    <div>
+      <label for="antibioticSelect">💊 Antibiotic:</label>
+      <select id="antibioticSelect">
+        <option value="Amoxicillin">Amoxicillin</option>
+        <option value="Amox/K Clav">Amox/K Clav</option>
+        <option value="Ceftriaxone">Ceftriaxone</option>
+        <option value="Cefazolin">Cefazolin</option>
+        <option value="Ciprofloxacin">Ciprofloxacin</option>
+        <option value="Azithromycin">Azithromycin</option>
+        <option value="Levofloxacin">Levofloxacin</option>
+        <option value="Gentamicin">Gentamicin</option>
+        <option value="Doxycycline">Doxycycline</option>
+        <option value="Ampicillin">Ampicillin</option>
+      </select>
+    </div>
+  </div>
+  <div id="map"></div>
+  <div class="legend">
+    <div class="legend-item"><span class="legend-color" style="background: #2ecc71;"></span> Low Consumption</div>
+    <div class="legend-item"><span class="legend-color" style="background: #f39c12;"></span> Moderate Consumption</div>
+    <div class="legend-item"><span class="legend-color" style="background: #e74c3c;"></span> High Consumption</div>
+  </div>
+  <div class="stats" id="statsDisplay">Select antibiotic to see consumption data</div>
+  <div class="info">Click on markers for details • Hospital antibiotic consumption data, Kazakhstan 2024</div>
+</div>
+
+<script>
+// Hospital DID Data (2024)
+const allData = [
+  // Abai
+  {"City":"Abai","lat":48.95,"lon":79.27,"DID":0.02119609183228045,"Antibiotic":"Amoxicillin"},
+  {"City":"Abai","lat":48.95,"lon":79.27,"DID":0.08786384816871985,"Antibiotic":"Ceftriaxone"},
+  {"City":"Abai","lat":48.95,"lon":79.27,"DID":0.008340944868393945,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Abai","lat":48.95,"lon":79.27,"DID":0.02123952072810359,"Antibiotic":"Cefazolin"},
+  {"City":"Abai","lat":48.95,"lon":79.27,"DID":0.06636181034908512,"Antibiotic":"Azithromycin"},
+  {"City":"Abai","lat":48.95,"lon":79.27,"DID":0.08533388043532059,"Antibiotic":"Levofloxacin"},
+  {"City":"Abai","lat":48.95,"lon":79.27,"DID":0.009525190317240462,"Antibiotic":"Gentamicin"},
+  {"City":"Abai","lat":48.95,"lon":79.27,"DID":0.005491360340096656,"Antibiotic":"Doxycycline"},
+  {"City":"Abai","lat":48.95,"lon":79.27,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Abai","lat":48.95,"lon":79.27,"DID":0.02060837962292143,"Antibiotic":"Amox/K Clav"},
+  // Akmola
+  {"City":"Akmola","lat":51.91,"lon":69.14,"DID":0.0178401132996507,"Antibiotic":"Amoxicillin"},
+  {"City":"Akmola","lat":51.91,"lon":69.14,"DID":0.04107746287790651,"Antibiotic":"Ceftriaxone"},
+  {"City":"Akmola","lat":51.91,"lon":69.14,"DID":0.01290396360902405,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Akmola","lat":51.91,"lon":69.14,"DID":0.01427933994534791,"Antibiotic":"Cefazolin"},
+  {"City":"Akmola","lat":51.91,"lon":69.14,"DID":0.03706379590117376,"Antibiotic":"Azithromycin"},
+  {"City":"Akmola","lat":51.91,"lon":69.14,"DID":0.06157809094300352,"Antibiotic":"Levofloxacin"},
+  {"City":"Akmola","lat":51.91,"lon":69.14,"DID":0.004956504510282535,"Antibiotic":"Gentamicin"},
+  {"City":"Akmola","lat":51.91,"lon":69.14,"DID":0.006481768417108486,"Antibiotic":"Doxycycline"},
+  {"City":"Akmola","lat":51.91,"lon":69.14,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Akmola","lat":51.91,"lon":69.14,"DID":0.005940463845341945,"Antibiotic":"Amox/K Clav"},
+  // Aktobe
+  {"City":"Aktobe","lat":50.28,"lon":57.16,"DID":0.02029519750346922,"Antibiotic":"Amoxicillin"},
+  {"City":"Aktobe","lat":50.28,"lon":57.16,"DID":0.0599793797732435,"Antibiotic":"Ceftriaxone"},
+  {"City":"Aktobe","lat":50.28,"lon":57.16,"DID":0.009658895732790716,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Aktobe","lat":50.28,"lon":57.16,"DID":0.01385956822379227,"Antibiotic":"Cefazolin"},
+  {"City":"Aktobe","lat":50.28,"lon":57.16,"DID":0.0347088950195697,"Antibiotic":"Azithromycin"},
+  {"City":"Aktobe","lat":50.28,"lon":57.16,"DID":0.1282244184065468,"Antibiotic":"Levofloxacin"},
+  {"City":"Aktobe","lat":50.28,"lon":57.16,"DID":0.009706203899605713,"Antibiotic":"Gentamicin"},
+  {"City":"Aktobe","lat":50.28,"lon":57.16,"DID":0.002249001296848802,"Antibiotic":"Doxycycline"},
+  {"City":"Aktobe","lat":50.28,"lon":57.16,"DID":0.00001285320305538214,"Antibiotic":"Ampicillin"},
+  {"City":"Aktobe","lat":50.28,"lon":57.16,"DID":0.01453828273041326,"Antibiotic":"Amox/K Clav"},
+  // Almaty city
+  {"City":"Almaty city","lat":43.24,"lon":76.95,"DID":0.004568281361951214,"Antibiotic":"Amoxicillin"},
+  {"City":"Almaty city","lat":43.24,"lon":76.95,"DID":0.05203960108712577,"Antibiotic":"Ceftriaxone"},
+  {"City":"Almaty city","lat":43.24,"lon":76.95,"DID":0.004864779577636895,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Almaty city","lat":43.24,"lon":76.95,"DID":0.003002556911193961,"Antibiotic":"Cefazolin"},
+  {"City":"Almaty city","lat":43.24,"lon":76.95,"DID":0.01721696710690838,"Antibiotic":"Azithromycin"},
+  {"City":"Almaty city","lat":43.24,"lon":76.95,"DID":0.03001072544370805,"Antibiotic":"Levofloxacin"},
+  {"City":"Almaty city","lat":43.24,"lon":76.95,"DID":0.003270581345784888,"Antibiotic":"Gentamicin"},
+  {"City":"Almaty city","lat":43.24,"lon":76.95,"DID":0.001444703961059009,"Antibiotic":"Doxycycline"},
+  {"City":"Almaty city","lat":43.24,"lon":76.95,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Almaty city","lat":43.24,"lon":76.95,"DID":0.005198135620270571,"Antibiotic":"Amox/K Clav"},
+  // Almaty region
+  {"City":"Almaty region","lat":45.01,"lon":78.38,"DID":0.005836631627712464,"Antibiotic":"Amoxicillin"},
+  {"City":"Almaty region","lat":45.01,"lon":78.38,"DID":0.06872952593037886,"Antibiotic":"Ceftriaxone"},
+  {"City":"Almaty region","lat":45.01,"lon":78.38,"DID":0.005710399842270791,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Almaty region","lat":45.01,"lon":78.38,"DID":0.009092087961691902,"Antibiotic":"Cefazolin"},
+  {"City":"Almaty region","lat":45.01,"lon":78.38,"DID":0.03188630627509337,"Antibiotic":"Azithromycin"},
+  {"City":"Almaty region","lat":45.01,"lon":78.38,"DID":0.03983925585867758,"Antibiotic":"Levofloxacin"},
+  {"City":"Almaty region","lat":45.01,"lon":78.38,"DID":0.007852771351720798,"Antibiotic":"Gentamicin"},
+  {"City":"Almaty region","lat":45.01,"lon":78.38,"DID":0.003051019161838008,"Antibiotic":"Doxycycline"},
+  {"City":"Almaty region","lat":45.01,"lon":78.38,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Almaty region","lat":45.01,"lon":78.38,"DID":0.007019142389754918,"Antibiotic":"Amox/K Clav"},
+  // Astana
+  {"City":"Astana","lat":51.17,"lon":71.45,"DID":0.01235800862559643,"Antibiotic":"Amoxicillin"},
+  {"City":"Astana","lat":51.17,"lon":71.45,"DID":0.08887538870681916,"Antibiotic":"Ceftriaxone"},
+  {"City":"Astana","lat":51.17,"lon":71.45,"DID":0.00777154766737492,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Astana","lat":51.17,"lon":71.45,"DID":0.008490270294263517,"Antibiotic":"Cefazolin"},
+  {"City":"Astana","lat":51.17,"lon":71.45,"DID":0.04352266057092622,"Antibiotic":"Azithromycin"},
+  {"City":"Astana","lat":51.17,"lon":71.45,"DID":0.05757732194505007,"Antibiotic":"Levofloxacin"},
+  {"City":"Astana","lat":51.17,"lon":71.45,"DID":0.004235342940451597,"Antibiotic":"Gentamicin"},
+  {"City":"Astana","lat":51.17,"lon":71.45,"DID":0.005358160719218763,"Antibiotic":"Doxycycline"},
+  {"City":"Astana","lat":51.17,"lon":71.45,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Astana","lat":51.17,"lon":71.45,"DID":0.03196189645992916,"Antibiotic":"Amox/K Clav"},
+  // Atyrau
+  {"City":"Atyrau","lat":47.09,"lon":51.92,"DID":0.006115026771212051,"Antibiotic":"Amoxicillin"},
+  {"City":"Atyrau","lat":47.09,"lon":51.92,"DID":0.03819401899171198,"Antibiotic":"Ceftriaxone"},
+  {"City":"Atyrau","lat":47.09,"lon":51.92,"DID":0.001490849950059405,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Atyrau","lat":47.09,"lon":51.92,"DID":0.01461944675830394,"Antibiotic":"Cefazolin"},
+  {"City":"Atyrau","lat":47.09,"lon":51.92,"DID":0.02199505445377962,"Antibiotic":"Azithromycin"},
+  {"City":"Atyrau","lat":47.09,"lon":51.92,"DID":0.151633315149971,"Antibiotic":"Levofloxacin"},
+  {"City":"Atyrau","lat":47.09,"lon":51.92,"DID":0.003310827115087071,"Antibiotic":"Gentamicin"},
+  {"City":"Atyrau","lat":47.09,"lon":51.92,"DID":0.002150497555478278,"Antibiotic":"Doxycycline"},
+  {"City":"Atyrau","lat":47.09,"lon":51.92,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Atyrau","lat":47.09,"lon":51.92,"DID":0.007598011863611817,"Antibiotic":"Amox/K Clav"},
+  // East Kazakhstan
+  {"City":"East Kazakhstan","lat":50.41,"lon":82.56,"DID":0.02355643463029568,"Antibiotic":"Amoxicillin"},
+  {"City":"East Kazakhstan","lat":50.41,"lon":82.56,"DID":0.0756292434284909,"Antibiotic":"Ceftriaxone"},
+  {"City":"East Kazakhstan","lat":50.41,"lon":82.56,"DID":0.008465102575060187,"Antibiotic":"Ciprofloxacin"},
+  {"City":"East Kazakhstan","lat":50.41,"lon":82.56,"DID":0.00437849317518135,"Antibiotic":"Cefazolin"},
+  {"City":"East Kazakhstan","lat":50.41,"lon":82.56,"DID":0.05438785716836798,"Antibiotic":"Azithromycin"},
+  {"City":"East Kazakhstan","lat":50.41,"lon":82.56,"DID":0.09387986907388357,"Antibiotic":"Levofloxacin"},
+  {"City":"East Kazakhstan","lat":50.41,"lon":82.56,"DID":0.003476231319759606,"Antibiotic":"Gentamicin"},
+  {"City":"East Kazakhstan","lat":50.41,"lon":82.56,"DID":0.005725835734139382,"Antibiotic":"Doxycycline"},
+  {"City":"East Kazakhstan","lat":50.41,"lon":82.56,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"East Kazakhstan","lat":50.41,"lon":82.56,"DID":0.01660726674705951,"Antibiotic":"Amox/K Clav"},
+  // Karagandy
+  {"City":"Karagandy","lat":49.81,"lon":73.09,"DID":0.01617381395514477,"Antibiotic":"Amoxicillin"},
+  {"City":"Karagandy","lat":49.81,"lon":73.09,"DID":0.06681876401101514,"Antibiotic":"Ceftriaxone"},
+  {"City":"Karagandy","lat":49.81,"lon":73.09,"DID":0.01316425071832948,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Karagandy","lat":49.81,"lon":73.09,"DID":0.008079368767329178,"Antibiotic":"Cefazolin"},
+  {"City":"Karagandy","lat":49.81,"lon":73.09,"DID":0.04242251828526908,"Antibiotic":"Azithromycin"},
+  {"City":"Karagandy","lat":49.81,"lon":73.09,"DID":0.05539497621714372,"Antibiotic":"Levofloxacin"},
+  {"City":"Karagandy","lat":49.81,"lon":73.09,"DID":0.007682929301282002,"Antibiotic":"Gentamicin"},
+  {"City":"Karagandy","lat":49.81,"lon":73.09,"DID":0.01002767702176195,"Antibiotic":"Doxycycline"},
+  {"City":"Karagandy","lat":49.81,"lon":73.09,"DID":0.000007080536419982438,"Antibiotic":"Ampicillin"},
+  {"City":"Karagandy","lat":49.81,"lon":73.09,"DID":0.02031624762022124,"Antibiotic":"Amox/K Clav"},
+  // Kostanay
+  {"City":"Kostanay","lat":53.21,"lon":63.62,"DID":0.03134297287465976,"Antibiotic":"Amoxicillin"},
+  {"City":"Kostanay","lat":53.21,"lon":63.62,"DID":0.04797698391624672,"Antibiotic":"Ceftriaxone"},
+  {"City":"Kostanay","lat":53.21,"lon":63.62,"DID":0.01324461349065873,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Kostanay","lat":53.21,"lon":63.62,"DID":0.00761682244136993,"Antibiotic":"Cefazolin"},
+  {"City":"Kostanay","lat":53.21,"lon":63.62,"DID":0.08879778891652135,"Antibiotic":"Azithromycin"},
+  {"City":"Kostanay","lat":53.21,"lon":63.62,"DID":0.130115355047098,"Antibiotic":"Levofloxacin"},
+  {"City":"Kostanay","lat":53.21,"lon":63.62,"DID":0.006864208397003324,"Antibiotic":"Gentamicin"},
+  {"City":"Kostanay","lat":53.21,"lon":63.62,"DID":0.008578916251311351,"Antibiotic":"Doxycycline"},
+  {"City":"Kostanay","lat":53.21,"lon":63.62,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Kostanay","lat":53.21,"lon":63.62,"DID":0.02948297461375642,"Antibiotic":"Amox/K Clav"},
+  // Kyzylorda
+  {"City":"Kyzylorda","lat":44.85,"lon":65.50,"DID":0.01284275618666337,"Antibiotic":"Amoxicillin"},
+  {"City":"Kyzylorda","lat":44.85,"lon":65.50,"DID":0.06325206946707147,"Antibiotic":"Ceftriaxone"},
+  {"City":"Kyzylorda","lat":44.85,"lon":65.50,"DID":0.01387374958711284,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Kyzylorda","lat":44.85,"lon":65.50,"DID":0.01102432790628101,"Antibiotic":"Cefazolin"},
+  {"City":"Kyzylorda","lat":44.85,"lon":65.50,"DID":0.04433094372928169,"Antibiotic":"Azithromycin"},
+  {"City":"Kyzylorda","lat":44.85,"lon":65.50,"DID":0.0985808814797364,"Antibiotic":"Levofloxacin"},
+  {"City":"Kyzylorda","lat":44.85,"lon":65.50,"DID":0.008027591598763397,"Antibiotic":"Gentamicin"},
+  {"City":"Kyzylorda","lat":44.85,"lon":65.50,"DID":0.00407178833453404,"Antibiotic":"Doxycycline"},
+  {"City":"Kyzylorda","lat":44.85,"lon":65.50,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Kyzylorda","lat":44.85,"lon":65.50,"DID":0.00854828242464013,"Antibiotic":"Amox/K Clav"},
+  // Mangystau
+  {"City":"Mangystau","lat":44.59,"lon":53.40,"DID":0.008663716758228057,"Antibiotic":"Amoxicillin"},
+  {"City":"Mangystau","lat":44.59,"lon":53.40,"DID":0.03620719853712487,"Antibiotic":"Ceftriaxone"},
+  {"City":"Mangystau","lat":44.59,"lon":53.40,"DID":0.004928016238900021,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Mangystau","lat":44.59,"lon":53.40,"DID":0.0107702395031098,"Antibiotic":"Cefazolin"},
+  {"City":"Mangystau","lat":44.59,"lon":53.40,"DID":0.01903833927836875,"Antibiotic":"Azithromycin"},
+  {"City":"Mangystau","lat":44.59,"lon":53.40,"DID":0.0831553921472805,"Antibiotic":"Levofloxacin"},
+  {"City":"Mangystau","lat":44.59,"lon":53.40,"DID":0.00664424422861232,"Antibiotic":"Gentamicin"},
+  {"City":"Mangystau","lat":44.59,"lon":53.40,"DID":0.003349730341747126,"Antibiotic":"Doxycycline"},
+  {"City":"Mangystau","lat":44.59,"lon":53.40,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Mangystau","lat":44.59,"lon":53.40,"DID":0.01530345338813257,"Antibiotic":"Amox/K Clav"},
+  // North Kazakhstan
+  {"City":"North Kazakhstan","lat":54.88,"lon":69.16,"DID":0.0117085791749342,"Antibiotic":"Amoxicillin"},
+  {"City":"North Kazakhstan","lat":54.88,"lon":69.16,"DID":0.1274635778672663,"Antibiotic":"Ceftriaxone"},
+  {"City":"North Kazakhstan","lat":54.88,"lon":69.16,"DID":0,"Antibiotic":"Ciprofloxacin"},
+  {"City":"North Kazakhstan","lat":54.88,"lon":69.16,"DID":0.01222796819283357,"Antibiotic":"Cefazolin"},
+  {"City":"North Kazakhstan","lat":54.88,"lon":69.16,"DID":0.04258343535363318,"Antibiotic":"Azithromycin"},
+  {"City":"North Kazakhstan","lat":54.88,"lon":69.16,"DID":0,"Antibiotic":"Levofloxacin"},
+  {"City":"North Kazakhstan","lat":54.88,"lon":69.16,"DID":0.005857800337135576,"Antibiotic":"Gentamicin"},
+  {"City":"North Kazakhstan","lat":54.88,"lon":69.16,"DID":0.00849001436364399,"Antibiotic":"Doxycycline"},
+  {"City":"North Kazakhstan","lat":54.88,"lon":69.16,"DID":0.0001173966297935768,"Antibiotic":"Ampicillin"},
+  {"City":"North Kazakhstan","lat":54.88,"lon":69.16,"DID":0.01653451791565093,"Antibiotic":"Amox/K Clav"},
+  // Pavlodar
+  {"City":"Pavlodar","lat":52.29,"lon":76.95,"DID":0.01496633625044873,"Antibiotic":"Amoxicillin"},
+  {"City":"Pavlodar","lat":52.29,"lon":76.95,"DID":0.07229901039423528,"Antibiotic":"Ceftriaxone"},
+  {"City":"Pavlodar","lat":52.29,"lon":76.95,"DID":0.00930606317006278,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Pavlodar","lat":52.29,"lon":76.95,"DID":0.0138227699194312,"Antibiotic":"Cefazolin"},
+  {"City":"Pavlodar","lat":52.29,"lon":76.95,"DID":0.06341765737357852,"Antibiotic":"Azithromycin"},
+  {"City":"Pavlodar","lat":52.29,"lon":76.95,"DID":0.08529652198089048,"Antibiotic":"Levofloxacin"},
+  {"City":"Pavlodar","lat":52.29,"lon":76.95,"DID":0.00838215934941577,"Antibiotic":"Gentamicin"},
+  {"City":"Pavlodar","lat":52.29,"lon":76.95,"DID":0.005565421608310536,"Antibiotic":"Doxycycline"},
+  {"City":"Pavlodar","lat":52.29,"lon":76.95,"DID":0.0000008921100263903602,"Antibiotic":"Ampicillin"},
+  {"City":"Pavlodar","lat":52.29,"lon":76.95,"DID":0.01926892886196825,"Antibiotic":"Amox/K Clav"},
+  // Shymkent
+  {"City":"Shymkent","lat":42.34,"lon":69.59,"DID":0.005328041116990302,"Antibiotic":"Amoxicillin"},
+  {"City":"Shymkent","lat":42.34,"lon":69.59,"DID":0.0270490134994039,"Antibiotic":"Ceftriaxone"},
+  {"City":"Shymkent","lat":42.34,"lon":69.59,"DID":0.003475707480031684,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Shymkent","lat":42.34,"lon":69.59,"DID":0.003111396091755583,"Antibiotic":"Cefazolin"},
+  {"City":"Shymkent","lat":42.34,"lon":69.59,"DID":0.01750390030719776,"Antibiotic":"Azithromycin"},
+  {"City":"Shymkent","lat":42.34,"lon":69.59,"DID":0.0007644950438179261,"Antibiotic":"Levofloxacin"},
+  {"City":"Shymkent","lat":42.34,"lon":69.59,"DID":0.005036526542390321,"Antibiotic":"Gentamicin"},
+  {"City":"Shymkent","lat":42.34,"lon":69.59,"DID":0.00154575791487323,"Antibiotic":"Doxycycline"},
+  {"City":"Shymkent","lat":42.34,"lon":69.59,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Shymkent","lat":42.34,"lon":69.59,"DID":0.003877879078350526,"Antibiotic":"Amox/K Clav"},
+  // Turkistan region
+  {"City":"Turkistan region","lat":43.30,"lon":68.27,"DID":0.01441620016695894,"Antibiotic":"Amoxicillin"},
+  {"City":"Turkistan region","lat":43.30,"lon":68.27,"DID":0.05773111288780734,"Antibiotic":"Ceftriaxone"},
+  {"City":"Turkistan region","lat":43.30,"lon":68.27,"DID":0.009439315926045093,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Turkistan region","lat":43.30,"lon":68.27,"DID":0.007954293239815446,"Antibiotic":"Cefazolin"},
+  {"City":"Turkistan region","lat":43.30,"lon":68.27,"DID":0.03844187050336657,"Antibiotic":"Azithromycin"},
+  {"City":"Turkistan region","lat":43.30,"lon":68.27,"DID":0.04695057852782425,"Antibiotic":"Levofloxacin"},
+  {"City":"Turkistan region","lat":43.30,"lon":68.27,"DID":0.007900563801865762,"Antibiotic":"Gentamicin"},
+  {"City":"Turkistan region","lat":43.30,"lon":68.27,"DID":0.003913217874851539,"Antibiotic":"Doxycycline"},
+  {"City":"Turkistan region","lat":43.30,"lon":68.27,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Turkistan region","lat":43.30,"lon":68.27,"DID":0.0100606462419624,"Antibiotic":"Amox/K Clav"},
+  // Ulytau
+  {"City":"Ulytau","lat":48.80,"lon":67.40,"DID":0.02464034925267581,"Antibiotic":"Amoxicillin"},
+  {"City":"Ulytau","lat":48.80,"lon":67.40,"DID":0.06578530000004254,"Antibiotic":"Ceftriaxone"},
+  {"City":"Ulytau","lat":48.80,"lon":67.40,"DID":0.007943388243355706,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Ulytau","lat":48.80,"lon":67.40,"DID":0.00763626142707272,"Antibiotic":"Cefazolin"},
+  {"City":"Ulytau","lat":48.80,"lon":67.40,"DID":0.02820564638955344,"Antibiotic":"Azithromycin"},
+  {"City":"Ulytau","lat":48.80,"lon":67.40,"DID":0.06750868085744394,"Antibiotic":"Levofloxacin"},
+  {"City":"Ulytau","lat":48.80,"lon":67.40,"DID":0.006565135516184951,"Antibiotic":"Gentamicin"},
+  {"City":"Ulytau","lat":48.80,"lon":67.40,"DID":0.001448528075177477,"Antibiotic":"Doxycycline"},
+  {"City":"Ulytau","lat":48.80,"lon":67.40,"DID":0.00002293128272380676,"Antibiotic":"Ampicillin"},
+  {"City":"Ulytau","lat":48.80,"lon":67.40,"DID":0.005352602533150442,"Antibiotic":"Amox/K Clav"},
+  // West Kazakhstan
+  {"City":"West Kazakhstan","lat":51.24,"lon":51.37,"DID":0.007385257072422801,"Antibiotic":"Amoxicillin"},
+  {"City":"West Kazakhstan","lat":51.24,"lon":51.37,"DID":0.07960183510443597,"Antibiotic":"Ceftriaxone"},
+  {"City":"West Kazakhstan","lat":51.24,"lon":51.37,"DID":0.008284732924303383,"Antibiotic":"Ciprofloxacin"},
+  {"City":"West Kazakhstan","lat":51.24,"lon":51.37,"DID":0.02414198888567578,"Antibiotic":"Cefazolin"},
+  {"City":"West Kazakhstan","lat":51.24,"lon":51.37,"DID":0.05728088832175864,"Antibiotic":"Azithromycin"},
+  {"City":"West Kazakhstan","lat":51.24,"lon":51.37,"DID":0.08972277043044051,"Antibiotic":"Levofloxacin"},
+  {"City":"West Kazakhstan","lat":51.24,"lon":51.37,"DID":0.008914950839593759,"Antibiotic":"Gentamicin"},
+  {"City":"West Kazakhstan","lat":51.24,"lon":51.37,"DID":0.002815133354079056,"Antibiotic":"Doxycycline"},
+  {"City":"West Kazakhstan","lat":51.24,"lon":51.37,"DID":0.0001016089063290531,"Antibiotic":"Ampicillin"},
+  {"City":"West Kazakhstan","lat":51.24,"lon":51.37,"DID":0.01033288643539208,"Antibiotic":"Amox/K Clav"},
+  // Zhambyl
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.02053861425553946,"Antibiotic":"Amoxicillin"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.05936125342821794,"Antibiotic":"Ceftriaxone"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.009381353591359247,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.00795757065542642,"Antibiotic":"Cefazolin"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.03911328477728938,"Antibiotic":"Azithromycin"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.0650395866388446,"Antibiotic":"Levofloxacin"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.005318614375203038,"Antibiotic":"Gentamicin"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.004891679309874341,"Antibiotic":"Doxycycline"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Zhambyl","lat":44.76,"lon":72.40,"DID":0.01425229644236489,"Antibiotic":"Amox/K Clav"},
+  // Zhetysu
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.004127185110193493,"Antibiotic":"Amoxicillin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.04975446943876489,"Antibiotic":"Ceftriaxone"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.003777770512535747,"Antibiotic":"Ciprofloxacin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.009136510225299203,"Antibiotic":"Cefazolin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.02764132760774706,"Antibiotic":"Azithromycin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.02894177545833652,"Antibiotic":"Levofloxacin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.007445397774962715,"Antibiotic":"Gentamicin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.00277823534308796,"Antibiotic":"Doxycycline"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0,"Antibiotic":"Ampicillin"},
+  {"City":"Zhetysu","lat":45.00,"lon":78.00,"DID":0.005157956572428371,"Antibiotic":"Amox/K Clav"}
+];
+
+function getColor(did) {
+  if (did < 0.015) return "#2ecc71";
+  if (did < 0.04) return "#f39c12";
+  return "#e74c3c";
+}
+
+function updateMap() {
+  const antibiotic = document.getElementById("antibioticSelect").value;
+  
+  const filtered = allData.filter(d => d.Antibiotic === antibiotic);
+  
+  const statsDisplay = document.getElementById("statsDisplay");
+  
+  if (filtered.length === 0) {
+    statsDisplay.innerHTML = "⚠️ No data available for this antibiotic";
+    Plotly.react("map", [], {});
+    return;
+  }
+  
+  const sorted = [...filtered].sort((a, b) => b.DID - a.DID);
+  const maxDID = Math.max(...sorted.map(d => d.DID));
+  const minDID = Math.min(...sorted.map(d => d.DID));
+  
+  statsDisplay.innerHTML = `📊 Showing <b>${sorted.length}</b> regions | DID range: <b>${minDID.toFixed(4)}</b> – <b>${maxDID.toFixed(4)}</b> | Highest: <b>${sorted[0].City}</b> (${sorted[0].DID.toFixed(4)})`;
+  
+  const trace = {
+    type: "scattermapbox",
+    lat: sorted.map(d => d.lat),
+    lon: sorted.map(d => d.lon),
+    mode: "markers+text",
+    text: sorted.map(d => `${d.City}<br><b>${d.DID.toFixed(4)}</b>`),
+    textposition: "top center",
+    textfont: {
+      size: 14,
+      color: "#2c3e50",
+      family: "Segoe UI, Arial, sans-serif",
+      weight: "bold"
+    },
+    marker: {
+      size: sorted.map(d => Math.max(d.DID * 100 + 18, 25)),
+      color: sorted.map(d => getColor(d.DID)),
+      opacity: 0.9,
+      line: { width: 3, color: "white" }
+    },
+    hovertext: sorted.map(d => 
+      `<b>${d.City}</b><br>DID: <b>${d.DID.toFixed(4)}</b>`
+    ),
+    hoverinfo: "text",
+    hovertemplate: "%{hovertext}<extra></extra>"
+  };
+  
+  const layout = {
+    mapbox: {
+      style: "open-street-map",
+      center: { lon: 68, lat: 48 },
+      zoom: 4.8
+    },
+    margin: { l: 0, r: 0, t: 0, b: 0 },
+    paper_bgcolor: "white",
+    plot_bgcolor: "white",
+    showlegend: false
+  };
+  
+  Plotly.react("map", [trace], layout);
+}
+
+document.getElementById("antibioticSelect").addEventListener("change", updateMap);
+updateMap();
+</script>
+</body>
+</html>
