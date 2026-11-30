@@ -7,7 +7,12 @@
   <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: "Segoe UI", Arial, sans-serif; background: #f0f2f5; padding: 20px; }
+    body 
+    <div class="lang-switch">
+  <a href="index.html" class="active">EN</a> |
+  <a href="index_kz.html">ҚАЗ</a> |
+  <a href="index_ru.html">РУС</a>
+</div>{ font-family: "Segoe UI", Arial, sans-serif; background: #f0f2f5; padding: 20px; }
     .container { max-width: 1300px; margin: 0 auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
     h1 { color: #2c3e50; border-bottom: 3px solid #3498db; padding-bottom: 10px; margin-bottom: 20px; font-size: 28px; }
     .controls { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 20px; background: #f8f9fa; padding: 15px 20px; border-radius: 8px; align-items: center; }
@@ -22,7 +27,10 @@
     .info { text-align: center; color: #6c757d; font-size: 13px; margin-top: 15px; padding-top: 10px; border-top: 1px solid #e9ecef; }
     .stats { text-align: center; margin-top: 10px; color: #2c3e50; font-size: 14px; font-weight: 500; }
     @media (max-width: 600px) { .controls { flex-direction: column; } }
-  </style>
+     .lang-switch { text-align: center; margin-bottom: 15px; font-size: 14px; }
+    .lang-switch a { color: #3498db; text-decoration: none; padding: 4px 10px; border-radius: 4px; }
+    .lang-switch a:hover { background: #eaf4fb; }
+    .lang-switch a.active { font-weight: bold; color: #2c3e50; background: #eaf4fb; } </style>
 </head>
 <body>
 <div class="container">
